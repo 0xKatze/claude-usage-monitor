@@ -1,9 +1,9 @@
 #!/bin/bash
 # Claude Code Custom Status Line — claude-usage-monitor plugin
-# Opus4.6 ██▋░░░░ 37% ◆ $9.89‹$3.75› 23h33m +457-28 │ 5h15% 7d1%
+# ⎇fix-auth Opus4.6 ██▋░░░░ 37% ◆ $9.89‹$3.75› 23h33m +457-28 │ 5h15% 7d1%
 #
 # Config: ~/.claude/usage-monitor.conf
-#   COST_DECIMALS=2  BAR_WIDTH=7
+#   COST_DECIMALS=2  BAR_WIDTH=7  SHOW_WORKTREE=1
 
 input=$(cat)
 
@@ -12,6 +12,7 @@ CONF="$HOME/.claude/usage-monitor.conf"
 [ -f "$CONF" ] && source "$CONF"
 COST_DECIMALS="${COST_DECIMALS:-${CLAUDE_PLUGIN_OPTION_cost_decimals:-2}}"
 BAR_WIDTH="${BAR_WIDTH:-7}"
+SHOW_WORKTREE="${SHOW_WORKTREE:-${CLAUDE_PLUGIN_OPTION_show_worktree:-1}}"
 
 # --- Parse JSON ---
 MODEL=$(echo "$input" | jq -r '.model.display_name // "?"' | sed 's/Claude //;s/ (.*//;s/ /-/')
@@ -26,9 +27,20 @@ RATE_5H=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty
 RATE_5H_RESET=$(echo "$input" | jq -r '.rate_limits.five_hour.resets_at // empty')
 RATE_7D=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
 
+# --- Git worktree ---
+WT=""
+if [ "$SHOW_WORKTREE" = "1" ]; then
+    CWD=$(echo "$input" | jq -r '.workspace.current_dir // empty')
+    if [ -n "$CWD" ] && [ -d "$CWD" ]; then
+        # git-dir differs from git-common-dir only inside a linked worktree
+        mapfile -t G < <(git -C "$CWD" rev-parse --git-dir --git-common-dir --show-toplevel 2>/dev/null)
+        [ "${#G[@]}" -eq 3 ] && [ "${G[0]}" != "${G[1]}" ] && WT="${G[2]##*/}"
+    fi
+fi
+
 # --- Colors ---
 RST='\033[0m'; DIM='\033[2m'; BOLD='\033[1m'
-GRN='\033[32m'; YLW='\033[33m'; RED='\033[31m'; CYN='\033[36m'; MAG='\033[35m'
+GRN='\033[32m'; YLW='\033[33m'; RED='\033[31m'; CYN='\033[36m'; MAG='\033[35m'; BLU='\033[34m'
 
 cpct() { [ "$1" -ge 80 ] && echo "${BOLD}${RED}" || { [ "$1" -ge 60 ] && echo "${YLW}" || echo "${GRN}"; }; }
 
@@ -60,7 +72,9 @@ fi
 [ "$CTX_SIZE" -ge 1000000 ] && CL="1M" || CL="200k"
 
 # --- Build ---
-O="${CYN}${MODEL}${RST} "
+O=""
+[ -n "$WT" ] && O+="${BLU}⎇${WT}${RST} "
+O+="${CYN}${MODEL}${RST} "
 O+="${CC}${BAR}${RST} ${CC}${CTX_PCT}%${RST}${DIM}/${CL}${RST}"
 O+=" ${DIM}◆${RST} ${MAG}\$${COST}${RST}"
 [ -n "$DC" ] && [ "$DC" != "0" ] && O+="${DIM}‹\$${DC}/d›${RST}"

@@ -13,6 +13,10 @@
     "cost_decimals": {
       "description": "Number of decimal places for cost display (default: 2)",
       "default": "2"
+    },
+    "show_worktree": {
+      "description": "Show current git worktree name when inside a linked worktree (1=on, 0=off)",
+      "default": "1"
     }
   }
 }
